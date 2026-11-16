@@ -1,0 +1,19 @@
+{'variant': 'comb_limit', 'trades': 150, 'win_pct': 94.7, 'tp_pct': 94.7, 'stop_pct': 0.0, 'mean': 6.6, 'total': 990.0, 't_monthly': 0.44, 'y2024': -139.0, 'y2025': 1649.0, 'y2026': -520.0, 'max_dd': -1711.0, 'avg_credit': 0.72, 'avg_win': 38.27, 'avg_loss': -555.5, 'worst': -947.0}
+{'variant': 'comb_slip', 'trades': 148, 'win_pct': 92.6, 'tp_pct': 94.6, 'stop_pct': 0.0, 'mean': 8.35, 'total': 1236.0, 't_monthly': 0.85, 'y2024': -251.0, 'y2025': 1066.0, 'y2026': 421.0, 'max_dd': -936.0, 'avg_credit': 0.72, 'avg_win': 35.61, 'avg_loss': -331.18, 'worst': -936.0}
+{'variant': 'nectar_limit', 'trades': 306, 'win_pct': 90.8, 'tp_pct': 90.8, 'stop_pct': 0.0, 'mean': -11.93, 'total': -3650.0, 't_monthly': -2.01, 'y2024': -631.0, 'y2025': -1218.0, 'y2026': -1801.0, 'max_dd': -4295.0, 'avg_credit': 1.1, 'avg_win': 23.19, 'avg_loss': -360.57, 'worst': -432.0}
+{'variant': 'nectar_slip', 'trades': 305, 'win_pct': 89.8, 'tp_pct': 91.1, 'stop_pct': 0.0, 'mean': -10.01, 'total': -3053.0, 't_monthly': -1.94, 'y2024': -550.0, 'y2025': -923.0, 'y2026': -1580.0, 'max_dd': -3675.0, 'avg_credit': 1.11, 'avg_win': 22.91, 'avg_loss': -300.97, 'worst': -422.0}
+
+PRIMARY nectar_limit: NO-GO
+  [FAIL] mean -11.93 $/trade, t -2.01 (need >0, t>=2)
+  [FAIL] years 2024 -631 / 2025 -1218 / 2026 -1801 (all > 0)
+  [info] max drawdown -4295 $, worst trade -432 $ (per contract)
+PRIMARY comb_limit: NO-GO
+  [FAIL] mean +6.60 $/trade, t +0.44 (need >0, t>=2)
+  [FAIL] years 2024 -139 / 2025 +1649 / 2026 -520 (all > 0)
+  [info] max drawdown -1711 $, worst trade -947 $ (per contract)
+
+Account simulation (both books, sized from equity):
+  limit: {'start': 1140.0, 'end': 269.0, 'low': 269.0, 'trades': 57, 'skipped': 399}
+  limit: {'start': 30000.0, 'end': 32566.0, 'low': 18866.0, 'trades': 456, 'skipped': 0}
+  slip: {'start': 1140.0, 'end': 205.0, 'low': 205.0, 'trades': 49, 'skipped': 404}
+  slip: {'start': 30000.0, 'end': 36500.0, 'low': 19620.0, 'trades': 453, 'skipped': 0}
