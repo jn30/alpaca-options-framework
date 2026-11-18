@@ -77,6 +77,7 @@ PLANS = {"comb": _plan("comb", 0.80, 10.0), "nectar": _plan("nectar", 1.73, 5.0)
 
 def _env(monkeypatch, cash, plans=PLANS, marks=None, fill=None):
     """Fake market. marks: {book: mid debit}. fill: price a close fills at (None = no fill)."""
+    monkeypatch.setattr(b.config, "SPREAD_COMB_QTY", 10)     # tests run the spec size
     t = _acct(FakeTrading(), cash)
     t.cancelled = []
     t.cancel_order_by_id = lambda oid: t.cancelled.append(oid)

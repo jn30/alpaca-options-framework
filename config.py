@@ -89,7 +89,7 @@ SPREAD_NECTAR_MAX_QTY  = 10
 SPREAD_COMB_DELTA    = 0.15      # short put nearest this delta ...
 SPREAD_COMB_IV       = 0.18      # ... computed at this implied vol (Black-Scholes, r 4%, q 1.3%)
 SPREAD_COMB_WIDTH    = 10.0
-SPREAD_COMB_QTY      = 10        # all or nothing
+SPREAD_COMB_QTY      = 3         # all or nothing (spec: 10; 3 for a ~10k paper account)
 SPREAD_COMB_BOOK_FRAC = 0.40
 SPREAD_MAX_CREDIT_FRAC = 0.60    # sanity: skip if mid credit exceeds this share of the width (bad quotes)
 SPREAD_SUBMIT        = True      # False = log decisions only
