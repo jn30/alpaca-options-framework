@@ -296,7 +296,7 @@ Checked once a minute while the US cash session is open (America/New_York). One 
 book. Each open and close is one multi-leg limit order: open at 90% of the mid credit, close paying
 at most 15% over the mid debit; no fill → cancel, try again next minute. No roll, no stop-loss.
 A book down 100 $ or more on the day (realized + change of its open mark) opens nothing new until
-the next session; its closes still go out. `SPREAD_ENABLED` lists the books that may open.
+the next session; its closes still go out. `SPREAD_ENABLED` lists the books that may open (now Comb only; Nectar switched off 2026-11-18).
 
 Backtest of the 2026-11-14 version (`python backtest/spread_strategies.py`, 2024-02 to 2026-10,
 per contract, 0.03 $ slippage per leg): Nectar −11.81 $/trade, negative in all three years; Comb
