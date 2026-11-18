@@ -288,7 +288,7 @@ through one function that refuses to send unless the client points at
 | Entry | Monday or Tuesday, 10:00–15:00 ET | Monday 10:00–15:00 ET |
 | Strikes | short put round(SPY − 2.50), $5 wing; short call round(SPY × 1.03), $3 wing | listed put nearest 15 delta at 18% IV, $10 wing |
 | Expiry | 3 calendar days out, else the next listed session through Friday; never over the weekend | the Friday nearest 7 days, 3–11 days out |
-| Size | (5 − credit) × 100 × qty inside 1,000 $ and inside the cash, max 10 | `SPREAD_COMB_QTY` (now 3) when (10 − credit) × 100 × qty fits the cash and ≤ 40% of the book, else none |
+| Size | (5 − credit) × 100 × qty inside 1,000 $ and inside the cash, max 10 | `SPREAD_COMB_QTY` contracts when (10 − credit) × 100 × qty fits the cash and ≤ 40% of the book; now `None` = as many as the free cash covers, no book limit |
 | Take | mid cost to close ≤ 75% of the credit | mid ≤ 50% of the credit |
 | Otherwise | closed 30 min before the bell on expiry day | same |
 

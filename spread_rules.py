@@ -225,10 +225,13 @@ def nectar_qty(credit: float, free_cash: float, width: float = NECTAR_PUT_WIDTH,
 
 
 def comb_qty(credit: float, free_cash: float, book: float, width: float = 10.0,
-             qty: int = 10, book_frac: float = 0.40) -> int:
+             qty: Optional[int] = 10, book_frac: float = 0.40) -> int:
     """`qty` contracts when (width - credit) * 100 * qty fits the cash and is at
-    most `book_frac` of the book, else 0."""
+    most `book_frac` of the book, else 0. qty None = as many as the free cash
+    covers (no book limit)."""
     if credit <= 0 or credit >= width:
         return 0
+    if qty is None:
+        return _fit(free_cash, (width - credit) * 100.0)
     risk = (width - credit) * 100.0 * qty
     return qty if risk <= free_cash and risk <= book * book_frac else 0

@@ -169,6 +169,12 @@ def test_nectar_qty_inside_1000_dollars_inside_cash_cap_10():
     assert r.nectar_qty(0.0, 100000.0) == 0
 
 
+def test_comb_qty_none_uses_all_free_cash():
+    assert r.comb_qty(0.80, 10000.0, 25000.0, qty=None) == 10     # 920 per contract -> 10 (9,200)
+    assert r.comb_qty(0.80, 900.0, 25000.0, qty=None) == 0        # not one contract
+    assert r.comb_qty(0.50, 30000.0, 1000.0, qty=None) == 31      # no book limit
+
+
 def test_comb_qty_is_10_or_nothing():
     assert r.comb_qty(0.80, 30000.0, 25000.0) == 10      # 9,200 fits cash and 40% of 25,000
     assert r.comb_qty(0.80, 9000.0, 25000.0) == 0        # not in cash
