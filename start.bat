@@ -5,6 +5,9 @@ cd /d "%~dp0"
 for /f %%s in ('python -c "import config;print(config.STRATEGY)"') do set STRAT=%%s
 for /f %%s in ('python -c "import config;print('submit' if config.CONDOR_SUBMIT else 'dry')"') do set MODE=%%s
 
+REM Market data logger in its own minimized window (sends no orders).
+start "market-logger" /min cmd /c "%~dp0run_logger.bat"
+
 echo Strategy: %STRAT%
 if /i "%STRAT%"=="directional" (
     call "%~dp0run_bot.bat"

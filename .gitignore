@@ -5,6 +5,9 @@
 # Logs and trade data
 logs/
 
+# Recorded market data (data_logger.py)
+data/
+
 # Backtest data cache (large; regenerated on demand)
 backtest_cache/
 backtest/cache/

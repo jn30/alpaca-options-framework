@@ -315,6 +315,33 @@ python -m pytest tests               # rule and loop tests, no network
 Rules live in `spread_rules.py` (pure functions), settings in the `SPREAD_*` block of
 `config.py`, trades in `logs/spread_trades.csv`, state in `logs/spread_state.json`.
 
+## Market data logger
+
+`data_logger.py` builds our own history for backtests. Every 5 minutes on trading days, 07:30–09:25 ET
+(options morning session) and from the open until 15 minutes after the close, it
+stores SPY (trade, bid/ask, minute and day bar) and the SPY option chain (expiries up to 45 days,
+strikes ±10%: bid/ask, sizes, last trade, IV, greeks) in the SQLite file `data/market.db`. It sends
+no orders and runs as its own process; `start.bat` opens it in a minimized window. After three failed
+snapshots in a row it posts a Discord alert.
+
+```bash
+python data_logger.py            # loop forever (run_logger.bat restarts it after a crash)
+python data_logger.py --once     # one snapshot now (only inside the recorded hours)
+python data_logger.py --status   # size, time range, IV coverage of the latest snapshot
+```
+
+```sql
+-- one contract over time; all times are UTC
+SELECT slot, bid, ask, iv, delta FROM option_chain
+WHERE expiry = '2026-12-04' AND "right" = 'P' AND strike = 700 ORDER BY slot;
+```
+
+Limits: nothing is recorded while the PC is off; without an options data subscription the quotes come
+from Alpaca's *indicative* feed, not from OPRA; IV and greeks are missing for part of the contracts
+(NULL, mostly far from the money or at expiry). In the morning session SPY's own price, day bar and
+previous close come from the IEX feed and may be old: check `quote_at` before using a row.
+Hours, interval and range: `LOGGER_*` in `config.py`.
+
 ## Requirements
 
 - Python 3.9+

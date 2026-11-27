@@ -94,6 +94,14 @@ SPREAD_COMB_BOOK_FRAC = 0.40
 SPREAD_MAX_CREDIT_FRAC = 0.60    # sanity: skip if mid credit exceeds this share of the width (bad quotes)
 SPREAD_SUBMIT        = True      # False = log decisions only
 
+# Market data logger (data_logger.py): own option-chain history for backtests, sends no orders.
+LOGGER_INTERVAL_MIN  = 5         # one snapshot every this many minutes while options trade (divides 60)
+LOGGER_EARLY_SESSION = ("07:30", "09:25")   # ET, options morning session (go-live planned 2026-12-04)
+LOGGER_AFTER_CLOSE_MIN = 15      # keep recording this long after the close (SPY options trade until 16:15)
+LOGGER_MAX_DTE       = 45        # expiries up to this many calendar days out
+LOGGER_STRIKE_PCT    = 0.10      # strikes within this share of the SPY price
+LOGGER_DB            = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "market.db")
+
 # ── Universe ───────────────────────────────────────────────────────────────────
 UNDERLYING        = "SPY"
 
