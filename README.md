@@ -328,6 +328,8 @@ snapshots in a row it posts a Discord alert.
 python data_logger.py            # loop forever (run_logger.bat restarts it after a crash)
 python data_logger.py --once     # one snapshot now (only inside the recorded hours)
 python data_logger.py --status   # size, time range, IV coverage of the latest snapshot
+python delta_report.py           # Mondays: Comb's strike (flat 18% IV) vs the market's 15-delta strike
+python delta_report.py --all     # the same for every recorded day
 ```
 
 ```sql
