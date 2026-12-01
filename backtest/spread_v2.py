@@ -86,9 +86,10 @@ def exit_cost(mid: float, intrinsic: float, width: float, legs: int, mode: str) 
 # ── One position ──────────────────────────────────────────────────────────────
 
 def simulate(position, minutes: dict, spot: dict, days: list[dt.date], day: dt.date, from_min: int,
-             expiry: dt.date, tp_frac: float, mode: str) -> Optional[dict]:
+             expiry: dt.date, tp_frac: float, mode: str, stop_touch: bool = False) -> Optional[dict]:
     """Open at the first synchronous print at or after `from_min` (before 15:00)
-    on `day`, then manage to the take or the expiry-day close. $ per share."""
+    on `day`, then manage to the take or the expiry-day close. $ per share.
+    stop_touch: also close once SPY reaches a short strike (comb_variants.py)."""
     verticals, far = position
     legs = 2 * len(verticals)
     width = max(v.width for v in verticals)
@@ -139,6 +140,11 @@ def simulate(position, minutes: dict, spot: dict, days: list[dt.date], day: dt.d
             if rules.take_reached(val, credit, tp_frac):
                 cost = exit_cost(val, intrinsic(iso, m), width, legs, mode)
                 return {**base, "cost": cost, "exit": iso, "exit_min": m, "reason": "tp"}
+            if stop_touch:
+                s = _spot(spot, iso, m)
+                if any((s >= v.short_k) if v.call else (s <= v.short_k) for v in verticals):
+                    return {**base, "cost": exit_cost(val, intrinsic(iso, m), width, legs, mode),
+                            "exit": iso, "exit_min": m, "reason": "stop"}
         for v in verticals:
             for sym in (v.short_sym, v.long_sym):
                 if sym in far:
