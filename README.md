@@ -285,11 +285,12 @@ through one function that refuses to send unless the client points at
 | | Nectar (~5,000 $ book) | Comb (~25,000 $ book) |
 |---|---|---|
 | Structure | iron condor | bull put spread |
-| Entry | Monday or Tuesday, 10:00–15:00 ET | Monday 10:00–15:00 ET |
+| Entry | Monday or Tuesday, 10:00–15:00 ET | Monday 10:00–15:00 ET; again Tuesday–Friday after a close while VIX < 1.30 × reference |
 | Strikes | short put round(SPY − 2.50), $5 wing; short call round(SPY × 1.03), $3 wing | listed put nearest 15 delta at 18% IV, $10 wing |
 | Expiry | 3 calendar days out, else the next listed session through Friday; never over the weekend | the Friday nearest 7 days, 3–11 days out |
 | Size | (5 − credit) × 100 × qty inside 1,000 $ and inside the cash, max 10 | `SPREAD_COMB_QTY` contracts when (10 − credit) × 100 × qty fits the cash and ≤ 40% of the book; now `None` = as many as the free cash covers, no book limit |
 | Take | mid cost to close ≤ 75% of the credit | mid ≤ 50% of the credit |
+| VIX exit | none | 15:45–16:00 ET: closed when VIX ≥ 1.30 × the reference (last close before the Monday of the entry week) |
 | Otherwise | closed 30 min before the bell on expiry day | same |
 
 Checked once a minute while the US cash session is open (America/New_York). One position per
@@ -297,6 +298,10 @@ book. Each open and close is one multi-leg limit order: open at 90% of the mid c
 at most 15% over the mid debit; no fill → cancel, try again next minute. No roll, no stop-loss.
 A book down 100 $ or more on the day (realized + change of its open mark) opens nothing new until
 the next session; its closes still go out. `SPREAD_ENABLED` lists the books that may open (now Comb only; Nectar switched off 2026-11-18).
+
+The VIX exit (`vix.py`, since 2026-12-01) reads Yahoo Finance, because Alpaca gives this account no
+index data. The quote is about 15 minutes delayed; without a fresh value nothing is closed or re-entered (one
+Discord note per day). It does not run on half days, and an unfilled close is only retried until 16:00.
 
 Backtest of the 2026-11-14 version (`python backtest/spread_strategies.py`, 2024-02 to 2026-10,
 per contract, 0.03 $ slippage per leg): Nectar −11.81 $/trade, negative in all three years; Comb

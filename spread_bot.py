@@ -7,7 +7,9 @@ Spread bot: trades two SPY books on the Alpaca PAPER account.
             $3 wing, expiry 3 calendar days out (next listed session through
             Friday, never over the weekend). Size: (5 - credit) x 100 x qty
             inside 1,000 $ and inside the cash, max 10. Take at 75% of the credit.
-    Comb    (~25,000 $ book) one bull put spread. Monday 10:00-15:00 ET. Short
+    Comb    (~25,000 $ book) one bull put spread. Monday 10:00-15:00 ET, and
+            again Tuesday-Friday once the previous spread is closed while VIX
+            is under its line (SPREAD_COMB_REENTRY, see vix.py). Short
             put = listed strike nearest 15 delta at 18% implied vol, long put
             $10 below, expiry the Friday nearest 7 days (3-11 days). 10
             contracts when (10 - credit) x 100 x 10 fits the cash and is at most
@@ -17,7 +19,9 @@ Both: checked once a minute while the US cash session is open. One position
 per book. Every open and close is one multi-leg limit order: open at 90% of
 the mid credit, close paying at most 15% over the mid debit; no fill -> cancel
 and try again next minute. No roll, no stop-loss; held to expiry day if the
-take never comes, then closed 30 minutes before the bell. A book that is down
+take never comes, then closed 30 minutes before the bell. Comb only: from 15:45
+to 16:00 ET it is also closed when VIX is 30% over the last close before the
+week it was entered (vix.py; same closing order as the take). A book that is down
 100 $ or more on the day opens nothing new until the next session; its closes
 still go out. Every order is refused unless the client points at PAPER_HOST.
 
@@ -55,6 +59,7 @@ from alpaca.trading.requests import GetCalendarRequest, LimitOrderRequest, Optio
 
 import config
 import spread_rules as rules
+import vix
 from condor_paper import TERMINAL, _poll, leg_quotes, spy_last
 from notifier import notify
 from strikes import build_occ_symbol
@@ -343,7 +348,8 @@ def enter(trading, plan: dict, qty: int, submit: bool) -> Optional[dict]:
 CSV_FIELDS = ["strategy", "entry_date", "expiry", "qty", "width", "mid_credit", "credit", "buyback",
               "exit_date", "exit_reason", "exit_debit", "pnl", "equity_before", "equity_after"]
 EXIT_TEXT = {"buyback": "Rückkauf-Ziel erreicht", "expiry_close": "am Verfallstag geschlossen",
-             "expired": "verfallen bzw. vom Broker geschlossen", "gone": "Position nicht mehr im Konto"}
+             "expired": "verfallen bzw. vom Broker geschlossen", "gone": "Position nicht mehr im Konto",
+             "vix_out": "VIX-Ausstieg"}
 
 
 def legs_text(legs: list[dict], qty: int) -> str:
@@ -561,8 +567,9 @@ def book_close(state: dict, name: str, pnl: Optional[float]) -> None:
 
 
 def due_entries(now: dt.datetime, state: dict, days: set[dt.date]) -> list[str]:
-    """Books that may try to open right now, Comb first. Comb: Monday. Nectar:
-    Monday or Tuesday. Never while the book holds a position, never when the
+    """Books that may try to open right now, Comb first. Comb: Monday, and
+    Tuesday-Friday once it has traded before (the loop then also asks VIX).
+    Nectar: Monday or Tuesday. Never while the book holds a position, never when the
     book hit the day stop, only inside SPREAD_ENTRY_TIME-SPREAD_ENTRY_END."""
     today = now.date()
     if state["halted"] or today not in days:
@@ -574,7 +581,8 @@ def due_entries(now: dt.datetime, state: dict, days: set[dt.date]) -> list[str]:
     for name in ("comb", "nectar"):
         if name not in config.SPREAD_ENABLED or state[name] is not None or name in blocked:
             continue
-        if today.weekday() > (0 if name == "comb" else 1):
+        again = name == "comb" and config.SPREAD_COMB_REENTRY and name in state["entered"]
+        if today.weekday() > (4 if again else 0 if name == "comb" else 1):
             continue
         if state["skipped"].get(name) == today.isoformat():
             continue
@@ -606,6 +614,35 @@ def _closed(state: dict, name: str, pos: dict, reason: str, debit: float, tradin
     save_state(state)
 
 
+def _vix_check(state: dict, name: str, pos: dict, now: dt.datetime) -> bool:
+    """Run the VIX rule for an open position, log it and keep the values in the
+    state (--status shows them). True = close."""
+    r = vix.vix_out(dt.date.fromisoformat(pos["entry_date"]), now)
+    if r.get("missing"):
+        _once(state, name, "vix_missing", now.date(),
+              "VIX nicht lesbar — der VIX-Ausstieg greift gerade nicht. Neuer Versuch jede Minute.")
+    if "vix" in r:
+        pos.update(vix=r["vix"], vix_ref=r["vix_ref"], vix_line=r["vix_line"])
+        logger.info("%s: VIX %.2f, line %.2f (ref %.2f)%s", name, r["vix"], r["vix_line"], r["vix_ref"],
+                    " -> OUT" if r["vix_out"] else "")
+    return r["vix_out"]
+
+
+def _vix_allows_reentry(state: dict, name: str, now: dt.datetime) -> bool:
+    """Comb outside Monday: open only while VIX is readable and under this week's line."""
+    r = vix.read(now.date(), now)
+    if r.get("missing"):
+        _once(state, name, "reentry_missing", now.date(), "kein Wiedereinstieg — VIX nicht lesbar.")
+        return False
+    if r["vix_out"]:
+        _once(state, name, "reentry_vix", now.date(),
+              f"kein Wiedereinstieg — VIX {r['vix']:.2f} ≥ Linie {r['vix_line']:.2f}.")
+        return False
+    logger.info("%s: re-entry allowed, VIX %.2f under line %.2f (ref %.2f)", name, r["vix"], r["vix_line"],
+                r["vix_ref"])
+    return True
+
+
 def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> dict:
     """One minute: reconcile, manage open positions, then entries."""
     today = now.date()
@@ -618,7 +655,7 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
     roll_day(state, today)
     state = reconcile(trading, state, today)
 
-    # 1. Open positions: take-profit on the mark, close on expiry day.
+    # 1. Open positions: take-profit on the mark, close on expiry day, Comb's VIX exit.
     for name in STRATEGIES:
         pos = state[name]
         if pos is None or pos.get("stuck"):
@@ -637,9 +674,10 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
         expiring = (today >= dt.date.fromisoformat(pos["expiry"])
                     and now.time() >= rules.expiry_close_time(close_t))
         take = rules.take_reached(mid, pos["credit"], config.SPREAD_BUYBACK[name])
-        if not (expiring or take):
+        out = name == "comb" and not expiring and _vix_check(state, name, pos, now)
+        if not (expiring or take or out):
             continue
-        reason = "buyback" if take else "expiry_close"
+        reason = "buyback" if take else "expiry_close" if expiring else "vix_out"
         limit = rules.close_limit(mid, pos["width"], config.SPREAD_CLOSE_OVER)
         if not submit:
             logger.info("%s: dry-run, would close (%s) at %.2f (mid %.2f)", name, reason, limit, mid)
@@ -649,11 +687,17 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
             if expiring:
                 _once(state, name, "close", today, f"Schließen am Verfallstag zu {limit:.2f} nicht gefüllt "
                                                    f"(Mid {mid:.2f}) — neuer Versuch jede Minute.")
+            elif reason == "vix_out":
+                _once(state, name, "vix_close", today, f"VIX-Ausstieg ({pos['vix']:.2f} ≥ {pos['vix_line']:.2f}) zu "
+                                                       f"{limit:.2f} nicht gefüllt (Mid {mid:.2f}) — neuer Versuch "
+                                                       f"jede Minute bis 16:00 ET.")
             continue
         _closed(state, name, pos, reason, abs(float(order.filled_avg_price)), trading)
 
     # 2. Entries.
     for name in due_entries(now, state, days):
+        if name == "comb" and today.weekday() > 0 and not _vix_allows_reentry(state, name, now):
+            continue
         plan = (plan_comb if name == "comb" else plan_nectar)(stock, opt, trading, today)
         if plan is None:
             _once(state, name, "plan", today, f"kein Einstieg — {SKIP_REASON.get(name, 'keine Kurse')}")
