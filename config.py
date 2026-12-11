@@ -76,8 +76,8 @@ CONDOR_SUBMIT       = True      # False = dry-run (prints the order); True = sen
 
 # Spread bot (spread_bot.py): two SPY books, rules of 2026-11-16 (user spec "Step 5").
 # Not backtested in this form; the 2026-11-14 version was NO-GO (backtest/spread_strategies.py).
-SPREAD_ENABLED       = ("comb",)   # books that may open NEW positions; open ones are always managed (Nectar off 2026-11-18)
-SPREAD_BOOKS         = {"nectar": 5000.0, "comb": 25000.0}   # $ per book (Comb risk <= 40% of its book)
+SPREAD_ENABLED       = ("comb", "nectar")   # books that may open NEW positions; open ones are always managed (Nectar off 2026-11-18, on again 2026-12-11)
+SPREAD_BOOKS         = {"nectar": 5000.0, "comb": 5000.0}    # $ per book: 50% each of the new 10,000 $ paper account (user 2026-12-11)
 SPREAD_ENTRY_TIME    = "10:00"   # ET, both books (Comb by rule; Nectar by the 2026-11-14 design)
 SPREAD_ENTRY_END     = "15:00"   # ET, no new entry after this
 SPREAD_OPEN_FRAC     = 0.90      # open at 90% of the mid credit
@@ -86,6 +86,7 @@ SPREAD_BUYBACK       = {"nectar": 0.75, "comb": 0.50}   # take when the mid debi
 SPREAD_DAY_STOP      = 100.0     # a book down this much on the day opens nothing new until the next session
 SPREAD_NECTAR_MAX_LOSS = 1000.0  # (5 - credit) x 100 x qty stays inside this
 SPREAD_NECTAR_MAX_QTY  = 10
+SPREAD_NECTAR_MAX_RISK_FRAC = 0.50  # max loss of one Nectar within this share of the real account, scales with it; replaces the two fixed caps above (user 2026-12-11). None = use the fixed caps
 SPREAD_COMB_DELTA    = 0.15      # short put nearest this delta ...
 SPREAD_COMB_IV       = 0.18      # ... computed at this implied vol (Black-Scholes, r 4%, q 1.3%)
 SPREAD_COMB_WIDTH    = 10.0
@@ -94,7 +95,7 @@ SPREAD_COMB_BOOK_FRAC = 0.40
 SPREAD_COMB_MAX_RISK_FRAC = 0.50  # max loss of one Comb stays within this share of the real account (user 2026-12-11)
 SPREAD_MAX_CREDIT_FRAC = 0.60    # sanity: skip if mid credit exceeds this share of the width (bad quotes)
 SPREAD_VIX_OUT       = 0.30      # Comb: close 15:45-16:00 ET once VIX is this far over the close before entry week
-SPREAD_COMB_REENTRY  = True      # Comb may open again Tuesday-Friday after a close, while VIX is under that line
+SPREAD_COMB_REENTRY  = False     # True = Comb may open again Tuesday-Friday after a close, while VIX is under that line. Off 2026-12-11: one trade a week (the 12-01 re-entry ran 10 days and lost 11,427 $)
 SPREAD_REENTRY_SMA_DAYS = 50     # ... and SPY's last close is not below its mean of this many closes (user 2026-12-11)
 SPREAD_SUBMIT        = True      # False = log decisions only
 

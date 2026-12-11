@@ -54,7 +54,7 @@ def test_due_entries_comb_monday_only_nectar_monday_or_tuesday():
 def test_due_entries_one_position_per_book_but_reentry_after_a_close():
     assert b.due_entries(at(16, 10, 5), _state(), WEEK) == ["nectar"]            # comb is open
     st = {**b.empty_state(), "entered": {"comb": "2026-11-16", "nectar": "2026-11-16"}}
-    assert b.due_entries(at(16, 11, 0), st, WEEK) == ["comb", "nectar"]          # both flat again
+    assert b.due_entries(at(16, 11, 0), st, WEEK) == ["comb"]                    # both flat again; Nectar: one trade a week
 
 
 def test_due_entries_skips_a_book_blocked_by_the_day_stop():
@@ -263,3 +263,11 @@ def test_the_day_stop_resets_next_session(monkeypatch):
     st["day"] = {"date": "2026-11-16", "realized": {"nectar": -150.0}, "base": {}, "blocked": ["nectar"]}
     st = b.tick(at(17, 10, 5), None, None, t, st, True)
     assert st["day"]["date"] == "2026-11-17" and log["entered"] == [("nectar", 2)]
+
+
+def test_nectar_trades_once_a_week():
+    st = b.empty_state()
+    st["entered"]["nectar"] = "2026-11-16"          # Monday's trade was already closed (take)
+    assert b.due_entries(at(17, 10, 5), st, WEEK) == []          # no second one on Tuesday
+    st["entered"]["nectar"] = "2026-11-09"          # last week's trade does not count
+    assert b.due_entries(at(17, 10, 5), st, WEEK) == ["nectar"]

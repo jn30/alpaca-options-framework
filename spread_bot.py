@@ -337,7 +337,7 @@ def enter(trading, plan: dict, qty: int, submit: bool) -> Optional[dict]:
     equity = float(trading.get_account().equity)
     order = work(trading, plan["legs"], qty, plan["limit"], True, 0, step_wait=ORDER_WAIT)
     if order is None:
-        SKIP_REASON[name] = f"kein Fill zu {plan['limit']:.2f} (90 % von Mid {plan['mid_credit']:.2f})"
+        SKIP_REASON[name] = f"no fill at {plan['limit']:.2f} (90% of mid {plan['mid_credit']:.2f})"
         return None
     credit = abs(float(order.filled_avg_price))
     return {"strategy": name, "entry_date": dt.datetime.now(ET).date().isoformat(),
@@ -351,20 +351,20 @@ def enter(trading, plan: dict, qty: int, submit: bool) -> Optional[dict]:
 
 CSV_FIELDS = ["strategy", "entry_date", "expiry", "qty", "width", "mid_credit", "credit", "buyback",
               "exit_date", "exit_reason", "exit_debit", "pnl", "equity_before", "equity_after"]
-EXIT_TEXT = {"buyback": "Rückkauf-Ziel erreicht", "expiry_close": "am Verfallstag geschlossen",
-             "expired": "verfallen bzw. vom Broker geschlossen", "gone": "Position nicht mehr im Konto",
-             "vix_out": "VIX-Ausstieg"}
+EXIT_TEXT = {"buyback": "buy-back target reached", "expiry_close": "closed on expiry day",
+             "expired": "expired or closed by the broker", "gone": "position no longer in the account",
+             "vix_out": "VIX exit"}
 
 
 def legs_text(legs: list[dict], qty: int) -> str:
-    """'-2× 742P / +2× 737P / ... (Verfall 19.11.)' from OCC symbols (root + YYMMDD + C/P + strike*1000)."""
+    """'-2× 742P / +2× 737P / ... (exp 11/19)' from OCC symbols (root + YYMMDD + C/P + strike*1000)."""
     parts = []
     for leg in legs:
         sym = leg["symbol"]
         strike = int(sym[-8:]) / 1000.0
         parts.append(f"{'-' if leg['short'] else '+'}{qty}× {strike:g}{sym[-9]}")
     exp = dt.datetime.strptime(legs[0]["symbol"][-15:-9], "%y%m%d").date()
-    return " / ".join(parts) + f" (Verfall {exp:%d.%m.})"
+    return " / ".join(parts) + f" (exp {exp:%m/%d})"
 
 
 def record_exit(pos: dict, reason: str, debit: Optional[float], trading) -> None:
@@ -388,17 +388,17 @@ def record_exit(pos: dict, reason: str, debit: Optional[float], trading) -> None
             w.writeheader()
         w.writerow(row)
     logger.info("%s closed (%s): debit=%s pnl=%s", pos["strategy"], reason, row["exit_debit"], row["pnl"])
-    result = "P&L unbekannt" if pnl is None else f"P&L **{pnl:+.2f} $**"
-    notify(f"📕 **{pos['strategy'].upper()}** {pos['qty']}x beendet — {EXIT_TEXT.get(reason, reason)}. "
-           f"Credit {pos['credit']:.2f}, Rückkauf {row['exit_debit'] or '?'}, {result}\n"
+    result = "P&L unknown" if pnl is None else f"P&L **{pnl:+.2f} $**"
+    notify(f"📕 **{pos['strategy'].upper()}** {pos['qty']}x closed — {EXIT_TEXT.get(reason, reason)}. "
+           f"Credit {pos['credit']:.2f}, buy-back {row['exit_debit'] or '?'}, {result}\n"
            f"Legs: {legs_text(pos['legs'], pos['qty'])}")
 
 
 def _halt(state: dict, reason: str, text: str) -> None:
     if state["halted"] != reason:
         logger.error("HALT (%s): %s", reason, text)
-        notify(f"🚨 **SPREAD-Bot angehalten ({reason}):** {text} Keine neuen Einstiege, bis du "
-               f"`python spread_bot.py --clear-halt` ausführst.")
+        notify(f"🚨 **SPREAD bot halted ({reason}):** {text} No new entries until you "
+               f"run `python spread_bot.py --clear-halt`.")
     state["halted"] = reason
 
 
@@ -413,8 +413,8 @@ def reconcile(trading, state: dict, today: dt.date) -> dict:
     held = {p.symbol: float(p.qty) for p in trading.get_all_positions()}
     assigned = config.UNDERLYING in held
     if assigned:
-        _halt(state, "assignment", f"{held[config.UNDERLYING]:.0f} SPY-Aktien im Konto (vorzeitige "
-                                   f"Ausübung eines Short Puts?). Bitte Konto prüfen.")
+        _halt(state, "assignment", f"{held[config.UNDERLYING]:.0f} SPY shares in the account (early "
+                                   f"assignment of a short put?). Please check the account.")
     for name in STRATEGIES:
         pos = state[name]
         if pos is None:
@@ -427,7 +427,7 @@ def reconcile(trading, state: dict, today: dt.date) -> dict:
         if assigned:
             continue
         if any(have.values()):
-            _halt(state, "legs_mismatch", f"{name}: erwartet {want}, im Konto {have}.")
+            _halt(state, "legs_mismatch", f"{name}: expected {want}, account has {have}.")
             continue
         reason, debit = "buyback", None
         if pos.get("tp_order_id"):
@@ -544,8 +544,8 @@ def _check_day_stop(state: dict, name: str) -> None:
         state["day"]["blocked"].append(name)
         logger.warning("%s: day P&L %.2f <= -%.0f -> no new entries until the next session",
                        name, pnl, config.SPREAD_DAY_STOP)
-        notify(f"🛑 **{name.upper()}** liegt heute {pnl:+.2f} $ im Minus — keine neuen Einstiege bis zur "
-               f"nächsten Sitzung. Schließungen laufen weiter.")
+        notify(f"🛑 **{name.upper()}** is {pnl:+.2f} $ down today — no new entries until the "
+               f"next session. Closes still go out.")
 
 
 def note_mark(state: dict, name: str, pos: dict, mid_debit: float, today: dt.date) -> None:
@@ -590,6 +590,9 @@ def due_entries(now: dt.datetime, state: dict, days: set[dt.date]) -> list[str]:
             continue
         if state["skipped"].get(name) == today.isoformat():
             continue
+        last = state["entered"].get(name)
+        if last and dt.date.fromisoformat(last).isocalendar()[:2] == today.isocalendar()[:2] and name != "comb":
+            continue                                   # one trade a week per book (user 2026-12-11)
         out.append(name)
     return out
 
@@ -608,6 +611,9 @@ def qty_for(name: str, plan: dict, capital: float, free: float) -> int:
         budget = min(free, capital * config.SPREAD_COMB_MAX_RISK_FRAC)
         return rules.comb_qty(plan["limit"], budget, config.SPREAD_BOOKS["comb"], plan["width"],
                               config.SPREAD_COMB_QTY, config.SPREAD_COMB_BOOK_FRAC)
+    frac = config.SPREAD_NECTAR_MAX_RISK_FRAC
+    if frac is not None:
+        return rules.nectar_qty(plan["limit"], free, plan["width"], capital * frac, 10 ** 6)
     return rules.nectar_qty(plan["limit"], free, plan["width"],
                             config.SPREAD_NECTAR_MAX_LOSS, config.SPREAD_NECTAR_MAX_QTY)
 
@@ -625,7 +631,7 @@ def _vix_check(state: dict, name: str, pos: dict, now: dt.datetime) -> bool:
     r = vix.vix_out(dt.date.fromisoformat(pos["entry_date"]), now)
     if r.get("missing"):
         _once(state, name, "vix_missing", now.date(),
-              "VIX nicht lesbar — der VIX-Ausstieg greift gerade nicht. Neuer Versuch jede Minute.")
+              "VIX unreadable — the VIX exit is not active right now. Retrying every minute.")
     if "vix" in r:
         pos.update(vix=r["vix"], vix_ref=r["vix_ref"], vix_line=r["vix_line"])
         logger.info("%s: VIX %.2f, line %.2f (ref %.2f)%s", name, r["vix"], r["vix_line"], r["vix_ref"],
@@ -637,11 +643,11 @@ def _vix_allows_reentry(state: dict, name: str, now: dt.datetime) -> bool:
     """Comb outside Monday: open only while VIX is readable and under this week's line."""
     r = vix.read(now.date(), now)
     if r.get("missing"):
-        _once(state, name, "reentry_missing", now.date(), "kein Wiedereinstieg — VIX nicht lesbar.")
+        _once(state, name, "reentry_missing", now.date(), "no re-entry — VIX unreadable.")
         return False
     if r["vix_out"]:
         _once(state, name, "reentry_vix", now.date(),
-              f"kein Wiedereinstieg — VIX {r['vix']:.2f} ≥ Linie {r['vix_line']:.2f}.")
+              f"no re-entry — VIX {r['vix']:.2f} ≥ line {r['vix_line']:.2f}.")
         return False
     logger.info("%s: re-entry allowed, VIX %.2f under line %.2f (ref %.2f)", name, r["vix"], r["vix_line"],
                 r["vix_ref"])
@@ -665,12 +671,12 @@ def _trend_allows_reentry(state: dict, name: str, stock, today: dt.date) -> bool
         logger.warning("SPY history not readable: %s", exc)
         closes = []
     if len(closes) < n:
-        _once(state, name, "reentry_nospy", today, "kein Wiedereinstieg — SPY-Historie nicht lesbar.")
+        _once(state, name, "reentry_nospy", today, "no re-entry — SPY history unreadable.")
         return False
     mean = sum(closes) / n
     if closes[-1] < mean:
         _once(state, name, "reentry_trend", today,
-              f"kein Wiedereinstieg — SPY {closes[-1]:.2f} unter dem {n}-Tage-Schnitt {mean:.2f}.")
+              f"no re-entry — SPY {closes[-1]:.2f} below its {n}-day average {mean:.2f}.")
         return False
     return True
 
@@ -717,12 +723,12 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
         order = close_once(trading, pos, limit)
         if order is None:
             if expiring:
-                _once(state, name, "close", today, f"Schließen am Verfallstag zu {limit:.2f} nicht gefüllt "
-                                                   f"(Mid {mid:.2f}) — neuer Versuch jede Minute.")
+                _once(state, name, "close", today, f"expiry-day close at {limit:.2f} not filled "
+                                                   f"(mid {mid:.2f}) — retrying every minute.")
             elif reason == "vix_out":
-                _once(state, name, "vix_close", today, f"VIX-Ausstieg ({pos['vix']:.2f} ≥ {pos['vix_line']:.2f}) zu "
-                                                       f"{limit:.2f} nicht gefüllt (Mid {mid:.2f}) — neuer Versuch "
-                                                       f"jede Minute bis 16:00 ET.")
+                _once(state, name, "vix_close", today, f"VIX exit ({pos['vix']:.2f} ≥ {pos['vix_line']:.2f}) at "
+                                                       f"{limit:.2f} not filled (mid {mid:.2f}) — retrying "
+                                                       f"every minute until 16:00 ET.")
             continue
         _closed(state, name, pos, reason, abs(float(order.filled_avg_price)), trading)
 
@@ -733,13 +739,13 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
             continue
         plan = (plan_comb if name == "comb" else plan_nectar)(stock, opt, trading, today)
         if plan is None:
-            _once(state, name, "plan", today, f"kein Einstieg — {SKIP_REASON.get(name, 'keine Kurse')}")
+            _once(state, name, "plan", today, f"no entry — {SKIP_REASON.get(name, 'no quotes')}")
             continue
         capital, free = capital_and_free(trading, state)
         q = qty_for(name, plan, capital, free)
         if q <= 0:
             _once(state, name, "budget", today,
-                  f"Budget reicht nicht (Maximalverlust {plan['loss']:.0f} $ pro Kontrakt, frei {free:.0f} $, Konto {capital:.0f} $).")
+                  f"Budget too small (max loss {plan['loss']:.0f} $ per contract, free {free:.0f} $, account {capital:.0f} $).")
             continue
         pos = enter(trading, plan, q, submit)
         if pos is None:
@@ -747,15 +753,15 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
                 state["skipped"][name] = today.isoformat()   # dry-run: plan once, not every minute
             else:
                 _once(state, name, "fill", today,
-                      SKIP_REASON.get(name, "kein Fill") + " — neuer Versuch jede Minute.")
+                      SKIP_REASON.get(name, "no fill") + " — retrying every minute.")
             continue
         state[name] = pos
         state["entered"][name] = today.isoformat()
         state["day"]["base"][name] = 0.0
         save_state(state)
-        notify(f"📗 **{name.upper()}** eröffnet: {q}x, Verfall {pos['expiry']}, Credit {pos['credit']:.2f} "
-               f"(Mid {pos['mid_credit']:.2f}), Ziel {pos['buyback']:.2f}, "
-               f"Maximalverlust {(pos['width'] - pos['credit']) * 100 * q:.0f} $\n"
+        notify(f"📗 **{name.upper()}** opened: {q}x, expiry {pos['expiry']}, Credit {pos['credit']:.2f} "
+               f"(Mid {pos['mid_credit']:.2f}), target {pos['buyback']:.2f}, "
+               f"max loss {(pos['width'] - pos['credit']) * 100 * q:.0f} $\n"
                f"Legs: {legs_text(pos['legs'], q)}")
     return state
 
@@ -861,7 +867,7 @@ def main() -> int:
         except Exception as exc:
             logger.exception("tick failed")
             if last_alarm is None or time.time() - last_alarm > 1800:     # at most one alarm per 30 min
-                notify(f"🚨 **SPREAD-Bot Fehler:** `{type(exc).__name__}: {str(exc)[:300]}`")
+                notify(f"🚨 **SPREAD bot error:** `{type(exc).__name__}: {str(exc)[:300]}`")
                 last_alarm = time.time()
             time.sleep(60)
         time.sleep(60 - dt.datetime.now(ET).second)          # once a minute, on the minute

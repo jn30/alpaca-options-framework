@@ -17,3 +17,21 @@ def no_vix_network(monkeypatch):
     def offline(params):
         raise OSError("no network in tests")
     monkeypatch.setattr(vix, "_chart", offline)
+
+
+@pytest.fixture(autouse=True)
+def spec_books(monkeypatch):
+    """Tests use the spec books (5,000 / 25,000 $), whatever the live account's books are."""
+    monkeypatch.setattr(config, "SPREAD_BOOKS", {"nectar": 5000.0, "comb": 25000.0})
+
+
+@pytest.fixture(autouse=True)
+def spec_nectar_caps(monkeypatch):
+    """Tests use the spec Nectar caps (1,000 $, 10 contracts) unless they set the account share."""
+    monkeypatch.setattr(config, "SPREAD_NECTAR_MAX_RISK_FRAC", None, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def reentry_rules_on(monkeypatch):
+    """The re-entry rules are tested with the switch on; the live default is off (one trade a week)."""
+    monkeypatch.setattr(config, "SPREAD_COMB_REENTRY", True, raising=False)

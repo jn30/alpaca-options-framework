@@ -261,8 +261,8 @@ def test_orders_pass_on_the_paper_client():
 def test_legs_text_lists_every_leg_with_side_strike_and_right():
     legs = [{"symbol": "SPY261119P00742000", "short": True}, {"symbol": "SPY261119P00737000", "short": False},
             {"symbol": "SPY261119C00767000", "short": True}, {"symbol": "SPY261119C00770000", "short": False}]
-    assert b.legs_text(legs, 2) == "-2× 742P / +2× 737P / -2× 767C / +2× 770C (Verfall 19.11.)"
-    assert b.legs_text([{"symbol": "SPY261120P00732500", "short": True}], 10) == "-10× 732.5P (Verfall 20.11.)"
+    assert b.legs_text(legs, 2) == "-2× 742P / +2× 737P / -2× 767C / +2× 770C (exp 11/19)"
+    assert b.legs_text([{"symbol": "SPY261120P00732500", "short": True}], 10) == "-10× 732.5P (exp 11/20)"
 
 
 def test_exit_message_shows_the_legs(tmp_path, monkeypatch):
@@ -273,3 +273,11 @@ def test_exit_message_shows_the_legs(tmp_path, monkeypatch):
     t.get_account = lambda: type("A", (), {"equity": "5050"})()
     b.record_exit(dict(POS), "buyback", 0.25, t)
     assert "-2× 650P / +2× 640P" in sent[0]
+
+
+def test_nectar_size_scales_with_the_account(monkeypatch):
+    monkeypatch.setattr(b.config, "SPREAD_NECTAR_MAX_RISK_FRAC", 0.50)
+    plan = {"limit": 1.00, "width": 5.0}                       # 400 $ max loss per contract
+    assert b.qty_for("nectar", plan, 10000.0, 10000.0) == 12   # 5,000 $ share
+    assert b.qty_for("nectar", plan, 20000.0, 20000.0) == 25   # grows with the account
+    assert b.qty_for("nectar", plan, 10000.0, 1000.0) == 2     # never more than the free cash
