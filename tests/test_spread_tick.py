@@ -88,6 +88,7 @@ def _env(monkeypatch, cash, plans=PLANS, marks=None, fill=None):
     monkeypatch.setattr(b, "reconcile", lambda trading, state, today: state)
     monkeypatch.setattr(b, "plan_nectar", lambda *a, **k: plans.get("nectar"))
     monkeypatch.setattr(b, "plan_comb", lambda *a, **k: plans.get("comb"))
+    monkeypatch.setattr(b, "spy_closes", lambda stock, day: [600.0] * 49 + [700.0], raising=False)
     monkeypatch.setattr(b, "mark_of", lambda opt, pos: (marks or {})[pos["strategy"]])
 
     def fake_close(trading, pos, limit):
@@ -135,6 +136,20 @@ def test_tick_nectar_alongside_open_comb_uses_only_free_cash(monkeypatch):
     st = {**b.empty_state(), "comb": {**POS, "qty": 10, "credit": 0.50}}    # reserves 10,000
     b.tick(at(16, 10, 5), None, None, t, st, True)
     assert log["entered"] == [("nectar", 1)]                   # 400 free // 344
+
+
+def test_tick_comb_max_loss_stays_inside_half_the_account(monkeypatch):
+    t, log = _env(monkeypatch, 12000)
+    monkeypatch.setattr(b.config, "SPREAD_COMB_QTY", None)     # live setting: as many as fit
+    b.tick(at(16, 10, 5), None, None, t, b.empty_state(), True)
+    # (10 - 0.72) * 100 = 928 per contract; 50% of 12,000 allows 6, the free cash alone 12
+    assert log["entered"][0] == ("comb", 6)
+
+
+def test_tick_comb_fixed_size_above_half_the_account_is_skipped(monkeypatch):
+    t, log = _env(monkeypatch, 12000)                          # 10 contracts = 9,280 > 6,000
+    st = b.tick(at(16, 10, 5), None, None, t, b.empty_state(), True)
+    assert st["comb"] is None
 
 
 def test_tick_dry_run_sends_nothing_and_does_not_retry_all_day(monkeypatch):

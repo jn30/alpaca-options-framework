@@ -285,10 +285,10 @@ through one function that refuses to send unless the client points at
 | | Nectar (~5,000 $ book) | Comb (~25,000 $ book) |
 |---|---|---|
 | Structure | iron condor | bull put spread |
-| Entry | Monday or Tuesday, 10:00–15:00 ET | Monday 10:00–15:00 ET; again Tuesday–Friday after a close while VIX < 1.30 × reference |
+| Entry | Monday or Tuesday, 10:00–15:00 ET | Monday 10:00–15:00 ET; again Tuesday–Friday after a close while VIX < 1.30 × reference and SPY's last close is not below its 50-day average |
 | Strikes | short put round(SPY − 2.50), $5 wing; short call round(SPY × 1.03), $3 wing | listed put nearest 15 delta at 18% IV, $10 wing |
 | Expiry | 3 calendar days out, else the next listed session through Friday; never over the weekend | the Friday nearest 7 days, 3–11 days out |
-| Size | (5 − credit) × 100 × qty inside 1,000 $ and inside the cash, max 10 | `SPREAD_COMB_QTY` contracts when (10 − credit) × 100 × qty fits the cash and ≤ 40% of the book; now `None` = as many as the free cash covers, no book limit |
+| Size | (5 − credit) × 100 × qty inside 1,000 $ and inside the cash, max 10 | `SPREAD_COMB_QTY` contracts when (10 − credit) × 100 × qty fits the cash and ≤ 40% of the book; now `None` = as many as the free cash covers, no book limit. Either way the max loss stays within `SPREAD_COMB_MAX_RISK_FRAC` = 50% of the account |
 | Take | mid cost to close ≤ 75% of the credit | mid ≤ 50% of the credit |
 | VIX exit | none | 15:45–16:00 ET: closed when VIX ≥ 1.30 × the reference (last close before the Monday of the entry week) |
 | Otherwise | closed 30 min before the bell on expiry day | same |

@@ -243,3 +243,57 @@ def test_reentry_can_be_switched_off(monkeypatch):
     monkeypatch.setattr(b.config, "SPREAD_COMB_REENTRY", False)
     log, *_ = reentry(monkeypatch, at(17, 10, 5), live=15.0)
     assert log["entered"] == []
+
+
+# ── Re-entry only while SPY is not below its 50-day average (2026-12-11) ─────
+
+def downtrend(stock, day):
+    return [700.0] * 49 + [600.0]
+
+
+@pytest.mark.parametrize("closes,entered", [
+    ([600.0] * 49 + [700.0], [("comb", 10)]),   # above the average
+    ([700.0] * 50, [("comb", 10)]),             # on it
+    ([700.0] * 49 + [600.0], []),               # below it
+    ([700.0] * 49, []),                         # not enough history
+])
+def test_reentry_depends_on_the_50_day_average(monkeypatch, closes, entered):
+    t, log = _env(monkeypatch, 30000, plans={"comb": PLANS["comb"]})
+    monkeypatch.setattr(b, "spy_closes", lambda stock, day: closes)
+    feed(monkeypatch, live=15.0, now=at(17, 10, 5))
+    b.tick(at(17, 10, 5), None, None, t, closed_before(), True)
+    assert log["entered"] == entered
+
+
+def test_no_reentry_without_spy_history_and_one_message(monkeypatch):
+    t, log = _env(monkeypatch, 30000, plans={"comb": PLANS["comb"]})
+    sent = []
+    monkeypatch.setattr(b, "notify", lambda text: "COMB" in text and sent.append(text))
+
+    def broken(stock, day):
+        raise RuntimeError("no data")
+    monkeypatch.setattr(b, "spy_closes", broken)
+    feed(monkeypatch, live=15.0, now=at(17, 10, 5))
+    st = b.tick(at(17, 10, 5), None, None, t, closed_before(), True)
+    b.tick(at(17, 10, 6), None, None, t, st, True)
+    assert log["entered"] == [] and len(sent) == 1 and "SPY" in sent[0]
+
+
+def test_monday_entry_ignores_the_average(monkeypatch):
+    t, log = _env(monkeypatch, 30000, plans={"comb": PLANS["comb"]})
+    monkeypatch.setattr(b, "spy_closes", downtrend)
+    feed(monkeypatch, live=15.0)
+    b.tick(at(16, 10, 5), None, None, t, closed_before(), True)
+    assert log["entered"] == [("comb", 10)]
+
+
+def test_spy_closes_leaves_out_the_running_day():
+    def bar(day, close):
+        return type("Bar", (), {"timestamp": dt.datetime(2026, 11, day, tzinfo=b.ET), "close": close})()
+
+    class Stock:
+        def get_stock_bars(self, req):
+            return type("R", (), {"data": {"SPY": [bar(13, 1.0), bar(16, 2.0), bar(17, 3.0)]}})()
+
+    assert b.spy_closes(Stock(), dt.date(2026, 11, 17)) == [1.0, 2.0]
+

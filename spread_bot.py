@@ -9,11 +9,13 @@ Spread bot: trades two SPY books on the Alpaca PAPER account.
             inside 1,000 $ and inside the cash, max 10. Take at 75% of the credit.
     Comb    (~25,000 $ book) one bull put spread. Monday 10:00-15:00 ET, and
             again Tuesday-Friday once the previous spread is closed while VIX
-            is under its line (SPREAD_COMB_REENTRY, see vix.py). Short
+            is under its line (SPREAD_COMB_REENTRY, see vix.py) and SPY's last close
+            is not below its 50-day average (SPREAD_REENTRY_SMA_DAYS). Short
             put = listed strike nearest 15 delta at 18% implied vol, long put
             $10 below, expiry the Friday nearest 7 days (3-11 days). 10
             contracts when (10 - credit) x 100 x 10 fits the cash and is at most
-            40% of the book. Take at 50% of the credit.
+            40% of the book. The max loss never exceeds half of the account
+            (SPREAD_COMB_MAX_RISK_FRAC). Take at 50% of the credit.
 
 Both: checked once a minute while the US cash session is open. One position
 per book. Every open and close is one multi-leg limit order: open at 90% of
@@ -48,9 +50,11 @@ import sys
 import time
 from typing import Optional
 
+from alpaca.data.enums import Adjustment
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.historical.option import OptionHistoricalDataClient
-from alpaca.data.requests import OptionChainRequest
+from alpaca.data.requests import OptionChainRequest, StockBarsRequest
+from alpaca.data.timeframe import TimeFrame
 from alpaca.trading.client import TradingClient
 from alpaca.trading.enums import (
     ContractType, OrderClass, OrderSide, OrderStatus, PositionIntent, TimeInForce,
@@ -599,9 +603,10 @@ def _once(state: dict, name: str, key: str, today: dt.date, text: str) -> None:
         notify(f"⏭️ **{name.upper()}**: {text}")
 
 
-def qty_for(name: str, plan: dict, free: float) -> int:
+def qty_for(name: str, plan: dict, capital: float, free: float) -> int:
     if name == "comb":
-        return rules.comb_qty(plan["limit"], free, config.SPREAD_BOOKS["comb"], plan["width"],
+        budget = min(free, capital * config.SPREAD_COMB_MAX_RISK_FRAC)
+        return rules.comb_qty(plan["limit"], budget, config.SPREAD_BOOKS["comb"], plan["width"],
                               config.SPREAD_COMB_QTY, config.SPREAD_COMB_BOOK_FRAC)
     return rules.nectar_qty(plan["limit"], free, plan["width"],
                             config.SPREAD_NECTAR_MAX_LOSS, config.SPREAD_NECTAR_MAX_QTY)
@@ -640,6 +645,33 @@ def _vix_allows_reentry(state: dict, name: str, now: dt.datetime) -> bool:
         return False
     logger.info("%s: re-entry allowed, VIX %.2f under line %.2f (ref %.2f)", name, r["vix"], r["vix_line"],
                 r["vix_ref"])
+    return True
+
+
+def spy_closes(stock, day: dt.date) -> list[float]:
+    """SPY's daily closes (adjusted) before `day`, oldest first."""
+    since = dt.datetime.combine(day, dt.time(), tzinfo=ET) - dt.timedelta(days=2 * config.SPREAD_REENTRY_SMA_DAYS + 20)
+    bars = stock.get_stock_bars(StockBarsRequest(
+        symbol_or_symbols=config.UNDERLYING, timeframe=TimeFrame.Day, adjustment=Adjustment.ALL, start=since))
+    return [float(x.close) for x in bars.data[config.UNDERLYING] if x.timestamp.astimezone(ET).date() < day]
+
+
+def _trend_allows_reentry(state: dict, name: str, stock, today: dt.date) -> bool:
+    """Comb outside Monday: open only while SPY's last close is not below its average."""
+    n = config.SPREAD_REENTRY_SMA_DAYS
+    try:
+        closes = spy_closes(stock, today)[-n:]
+    except Exception as exc:
+        logger.warning("SPY history not readable: %s", exc)
+        closes = []
+    if len(closes) < n:
+        _once(state, name, "reentry_nospy", today, "kein Wiedereinstieg — SPY-Historie nicht lesbar.")
+        return False
+    mean = sum(closes) / n
+    if closes[-1] < mean:
+        _once(state, name, "reentry_trend", today,
+              f"kein Wiedereinstieg — SPY {closes[-1]:.2f} unter dem {n}-Tage-Schnitt {mean:.2f}.")
+        return False
     return True
 
 
@@ -696,17 +728,18 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
 
     # 2. Entries.
     for name in due_entries(now, state, days):
-        if name == "comb" and today.weekday() > 0 and not _vix_allows_reentry(state, name, now):
+        if name == "comb" and today.weekday() > 0 and not (
+                _vix_allows_reentry(state, name, now) and _trend_allows_reentry(state, name, stock, today)):
             continue
         plan = (plan_comb if name == "comb" else plan_nectar)(stock, opt, trading, today)
         if plan is None:
             _once(state, name, "plan", today, f"kein Einstieg — {SKIP_REASON.get(name, 'keine Kurse')}")
             continue
-        _, free = capital_and_free(trading, state)
-        q = qty_for(name, plan, free)
+        capital, free = capital_and_free(trading, state)
+        q = qty_for(name, plan, capital, free)
         if q <= 0:
             _once(state, name, "budget", today,
-                  f"Budget reicht nicht (Maximalverlust {plan['loss']:.0f} $ pro Kontrakt, frei {free:.0f} $).")
+                  f"Budget reicht nicht (Maximalverlust {plan['loss']:.0f} $ pro Kontrakt, frei {free:.0f} $, Konto {capital:.0f} $).")
             continue
         pos = enter(trading, plan, q, submit)
         if pos is None:
@@ -749,7 +782,7 @@ def preview(stock, opt, trading, state: dict) -> None:
         if plan is None:
             print(f"  {name}: no entry — {SKIP_REASON.get(name)}")
             continue
-        q = qty_for(name, plan, free)
+        q = qty_for(name, plan, capital, free)
         print(f"  {name}: SPY {plan['spot']:.2f}, strikes {plan['strikes']}, exp {plan['expiry']}, "
               f"mid credit {plan['mid_credit']:.2f} -> limit {plan['limit']:.2f}, "
               f"max loss/contract {plan['loss']:.0f} $ -> {q} contract(s)")

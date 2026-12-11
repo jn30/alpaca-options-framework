@@ -91,9 +91,11 @@ SPREAD_COMB_IV       = 0.18      # ... computed at this implied vol (Black-Schol
 SPREAD_COMB_WIDTH    = 10.0
 SPREAD_COMB_QTY      = None      # None = as many as the free cash covers (user 2026-11-18); spec: 10, all or nothing
 SPREAD_COMB_BOOK_FRAC = 0.40
+SPREAD_COMB_MAX_RISK_FRAC = 0.50  # max loss of one Comb stays within this share of the real account (user 2026-12-11)
 SPREAD_MAX_CREDIT_FRAC = 0.60    # sanity: skip if mid credit exceeds this share of the width (bad quotes)
 SPREAD_VIX_OUT       = 0.30      # Comb: close 15:45-16:00 ET once VIX is this far over the close before entry week
 SPREAD_COMB_REENTRY  = True      # Comb may open again Tuesday-Friday after a close, while VIX is under that line
+SPREAD_REENTRY_SMA_DAYS = 50     # ... and SPY's last close is not below its mean of this many closes (user 2026-12-11)
 SPREAD_SUBMIT        = True      # False = log decisions only
 
 # Market data logger (data_logger.py): own option-chain history for backtests, sends no orders.
