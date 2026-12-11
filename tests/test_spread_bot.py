@@ -62,22 +62,22 @@ def test_plan_nectar_builds_condor_from_spot(monkeypatch):
         "short_put": (1.50, 1.60), "long_put": (0.30, 0.40),
         "short_call": (0.05, 0.07), "long_call": (0.01, 0.03)})
     p = b.plan_nectar(None, None, None, D(2026, 11, 16))
-    assert p["expiry"] == "2026-11-19" and p["width"] == 5.0
+    assert p["expiry"] == "2026-11-18" and p["width"] == 5.0
     assert p["mid_credit"] == 1.24 and p["limit"] == 1.12            # opens at 90% of the mid
     assert [(l["symbol"], l["short"]) for l in p["legs"]] == [
-        ("SPY261119P00670000", True), ("SPY261119P00665000", False),
-        ("SPY261119C00693000", True), ("SPY261119C00696000", False)]
+        ("SPY261118P00670000", True), ("SPY261118P00665000", False),
+        ("SPY261118C00693000", True), ("SPY261118C00696000", False)]
     assert round(p["loss"], 2) == 388.0                               # (5 - 1.12) * 100
 
 
-def test_plan_nectar_falls_back_to_friday_when_thursday_is_not_quotable(monkeypatch):
+def test_plan_nectar_falls_back_to_thursday_when_wednesday_is_not_quotable(monkeypatch):
     def quotes(opt, syms, **k):
-        if "261119" in syms["short_put"]:
+        if "261118" in syms["short_put"]:
             raise RuntimeError("no usable quote")
         return {"short_put": (1.50, 1.60), "long_put": (0.30, 0.40),
                 "short_call": (0.05, 0.07), "long_call": (0.01, 0.03)}
     _patch_market(monkeypatch, quotes)
-    assert b.plan_nectar(None, None, None, D(2026, 11, 16))["expiry"] == "2026-11-20"
+    assert b.plan_nectar(None, None, None, D(2026, 11, 16))["expiry"] == "2026-11-19"
 
 
 def test_plan_nectar_never_crosses_the_weekend(monkeypatch):

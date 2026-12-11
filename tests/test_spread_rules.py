@@ -111,15 +111,15 @@ def test_allocate_priority_gives_the_first_strategy_all_cash_and_the_rest_to_the
 
 # ── Rules of 2026-11-16 (user spec "Step 5") ──────────────────────────────────
 
-def test_nectar_expiries_three_days_out_then_later_sessions_of_the_same_week():
-    assert r.nectar_expiries(D(2026, 11, 16), WEEK) == [D(2026, 11, 19), D(2026, 11, 20)]
-    assert r.nectar_expiries(D(2026, 11, 17), WEEK) == [D(2026, 11, 20)]
-    assert r.nectar_expiries(D(2026, 11, 23), WEEK) == [D(2026, 11, 27)]          # Thanksgiving Thursday
+def test_nectar_expiries_three_sessions_then_later_sessions_of_the_same_week():
+    assert r.nectar_expiries(D(2026, 11, 16), WEEK) == [D(2026, 11, 18), D(2026, 11, 19), D(2026, 11, 20)]
+    assert r.nectar_expiries(D(2026, 11, 17), WEEK) == [D(2026, 11, 19), D(2026, 11, 20)]
+    assert r.nectar_expiries(D(2026, 11, 23), WEEK) == [D(2026, 11, 25), D(2026, 11, 27)]   # Thanksgiving Thursday
 
 
 def test_nectar_expiries_never_cross_the_weekend():
-    assert r.nectar_expiries(D(2026, 11, 17), WEEK - {D(2026, 11, 20)}) == []
-    assert r.nectar_expiries(D(2026, 11, 16), WEEK - {D(2026, 11, 19), D(2026, 11, 20)}) == []
+    assert r.nectar_expiries(D(2026, 11, 17), WEEK - {D(2026, 11, 19), D(2026, 11, 20)}) == []
+    assert r.nectar_expiries(D(2026, 11, 16), WEEK - {D(2026, 11, 18), D(2026, 11, 19), D(2026, 11, 20)}) == []
 
 
 def test_comb_expiry_is_the_friday_nearest_7_days_within_3_to_11():

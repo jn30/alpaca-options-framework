@@ -2,7 +2,7 @@
 Rules of the two SPY spread strategies traded by spread_bot.py, as pure
 functions (no network, no Alpaca imports) so they can be unit-tested.
 
-Nectar: iron condor, entered Monday (or Tuesday), expiring Thursday (Friday).
+Nectar: iron condor, entered Monday (or Tuesday), expiring Wednesday (Thursday).
 Comb:   15-delta put credit spread, entered Monday, expiring the next Friday
         that is at least 7 days out.
 
@@ -155,11 +155,12 @@ def qty_alongside(capital: float, free_cash: float, share: float, loss_per_contr
 # ── Rules of 2026-11-16 (user spec "Step 5"; the functions above stay for the backtest) ──
 
 def nectar_expiries(entry: dt.date, trading_days: set[dt.date]) -> list[dt.date]:
-    """Expiries to try for Nectar, in order: 3 calendar days out (Thursday from
-    Monday, Friday from Tuesday), then each later session through Friday of
-    the same week. Never past that Friday."""
+    """Expiries to try for Nectar, in order: 3 sessions counting the entry day
+    (Wednesday from Monday, Thursday from Tuesday; changed 2026-12-11 from
+    Thursday/Friday), then each later session through Friday of the same
+    week. Never past that Friday."""
     friday = entry + dt.timedelta(days=4 - entry.weekday())
-    out, d = [], entry + dt.timedelta(days=3)
+    out, d = [], entry + dt.timedelta(days=2)
     while d <= friday:
         if d in trading_days:
             out.append(d)

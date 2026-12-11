@@ -4,8 +4,8 @@ Spread bot: trades two SPY books on the Alpaca PAPER account.
 
     Nectar  (~5,000 $ book) one iron condor. Monday or Tuesday. Short put
             round(SPY - 2.50) with a $5 wing, short call round(SPY x 1.03) with a
-            $3 wing, expiry 3 calendar days out (next listed session through
-            Friday, never over the weekend). Size: (5 - credit) x 100 x qty
+            $3 wing, expiry 3 sessions counting the entry day (Wednesday from
+            Monday; else the next listed session through Friday, never over the weekend). Size: (5 - credit) x 100 x qty
             inside 1,000 $ and inside the cash, max 10. Take at 75% of the credit.
     Comb    (~25,000 $ book) one bull put spread. Monday 10:00-15:00 ET, and
             again Tuesday-Friday once the previous spread is closed while VIX
@@ -288,7 +288,7 @@ def plan_nectar(stock, opt, trading, day: dt.date) -> Optional[dict]:
     k = rules.nectar_strikes(spot)
     named = {"short_put": ("PUT", k["short_put"], True), "long_put": ("PUT", k["long_put"], False),
              "short_call": ("CALL", k["short_call"], True), "long_call": ("CALL", k["long_call"], False)}
-    candidates = rules.nectar_expiries(day, days)    # 3 days out, then later sessions through Friday
+    candidates = rules.nectar_expiries(day, days)    # 3 sessions incl. entry day, then later sessions through Friday
     if not candidates:
         return _no_plan("nectar", "no expiry left this week (never over the weekend)")
     err = None
