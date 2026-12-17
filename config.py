@@ -76,7 +76,7 @@ CONDOR_SUBMIT       = True      # False = dry-run (prints the order); True = sen
 
 # Spread bot (spread_bot.py): two SPY books, rules of 2026-11-16 (user spec "Step 5").
 # Not backtested in this form; the 2026-11-14 version was NO-GO (backtest/spread_strategies.py).
-SPREAD_ENABLED       = ("comb", "nectar")   # books that may open NEW positions; open ones are always managed (Nectar off 2026-11-18, on again 2026-12-11)
+SPREAD_ENABLED       = ("comb",)   # books that may open NEW positions; open ones are always managed (Nectar off 2026-11-18, on 2026-12-11, off again 2026-12-17 after -4,844 $ on one trade; backtest NO-GO)
 SPREAD_BOOKS         = {"nectar": 5000.0, "comb": 5000.0}    # $ per book: 50% each of the new 10,000 $ paper account (user 2026-12-11)
 SPREAD_ENTRY_TIME    = "10:00"   # ET, both books (Comb by rule; Nectar by the 2026-11-14 design)
 SPREAD_ENTRY_END     = "15:00"   # ET, no new entry after this
