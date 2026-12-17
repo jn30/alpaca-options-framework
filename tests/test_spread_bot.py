@@ -281,3 +281,29 @@ def test_nectar_size_scales_with_the_account(monkeypatch):
     assert b.qty_for("nectar", plan, 10000.0, 10000.0) == 12   # 5,000 $ share
     assert b.qty_for("nectar", plan, 20000.0, 20000.0) == 25   # grows with the account
     assert b.qty_for("nectar", plan, 10000.0, 1000.0) == 2     # never more than the free cash
+
+
+class _Acts:
+    def __init__(self, acts):
+        self.acts = acts
+
+    def get(self, path, params):
+        return self.acts
+
+
+def test_expiry_debit_from_assignment_and_exercise():
+    pos = {"strategy": "nectar", "expiry": "2026-12-16", "qty": 14,
+           "legs": [{"symbol": "SPY261216P00707000", "short": True}, {"symbol": "SPY261216P00702000", "short": False}]}
+    acts = [{"activity_type": "OPTRD", "symbol": "SPY", "net_amount": "-989800", "date": "2026-12-16"},
+            {"activity_type": "OPTRD", "symbol": "SPY", "net_amount": "982800", "date": "2026-12-16"},
+            {"activity_type": "OPASN", "symbol": "SPY261216P00707000", "net_amount": "0", "date": "2026-12-16"},
+            {"activity_type": "OPTRD", "symbol": "SPY", "net_amount": "-5000", "date": "2026-12-15"}]   # other day
+    assert b.expiry_debit(_Acts(acts), pos) == 5.0            # 7,000 $ / (100 x 14)
+
+
+def test_expiry_debit_worthless_and_unknown():
+    pos = {"strategy": "nectar", "expiry": "2026-12-16", "qty": 14,
+           "legs": [{"symbol": "SPY261216P00707000", "short": True}]}
+    assert b.expiry_debit(_Acts([{"activity_type": "OPEXP", "symbol": "SPY261216P00707000", "date": "2026-12-16"}]), pos) == 0.0
+    assert b.expiry_debit(_Acts([]), pos) is None             # nothing about our legs: stay unknown
+    assert b.expiry_debit(object(), pos) is None              # activities not readable

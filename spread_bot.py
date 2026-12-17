@@ -402,6 +402,26 @@ def _halt(state: dict, reason: str, text: str) -> None:
     state["halted"] = reason
 
 
+def expiry_debit(trading, pos: dict) -> Optional[float]:
+    """Debit per spread that an expiry cost, from the account activities of the
+    expiry day (a short put assigned and its long put exercised show up as SPY
+    share trades: OPTRD). None if the activities cannot be read or show none of
+    the position's legs."""
+    try:
+        acts = [a for a in trading.get("/account/activities", {"activity_types": "OPEXP,OPEXC,OPASN,OPTRD",
+                                                               "page_size": 100})
+                if a.get("date") == pos["expiry"]]     # the API's own date filter returns nothing here
+    except Exception as exc:
+        logger.warning("%s: expiry activities not readable: %s", pos["strategy"], exc)
+        return None
+    symbols = {leg["symbol"] for leg in pos["legs"]}
+    if not any(a.get("symbol") in symbols for a in acts):
+        return None
+    net = sum(float(a.get("net_amount") or 0) for a in acts if a.get("activity_type") == "OPTRD"
+              and a.get("symbol") == config.UNDERLYING)
+    return round(max(0.0, -net / (100.0 * pos["qty"])), 2)
+
+
 def reconcile(trading, state: dict, today: dt.date) -> dict:
     """Bring the state file in line with the account before anything else.
     - all legs of a position present: keep it.
@@ -441,6 +461,7 @@ def reconcile(trading, state: dict, today: dt.date) -> dict:
                 logger.warning("%s: buy-back order not readable: %s", name, exc)
         if debit is None and today > dt.date.fromisoformat(pos["expiry"]):
             reason = "expired"
+            debit = expiry_debit(trading, pos)
         record_exit(pos, reason, debit, trading)
         state[name] = None
     return state
