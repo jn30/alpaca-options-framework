@@ -755,7 +755,8 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
 
     # 2. Entries.
     for name in due_entries(now, state, days):
-        if name == "comb" and today.weekday() > 0 and not (
+        again_today = state["entered"].get(name) == today.isoformat()     # a second Comb on the same Monday is a re-entry too
+        if name == "comb" and (today.weekday() > 0 or again_today) and not (
                 _vix_allows_reentry(state, name, now) and _trend_allows_reentry(state, name, stock, today)):
             continue
         plan = (plan_comb if name == "comb" else plan_nectar)(stock, opt, trading, today)

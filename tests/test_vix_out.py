@@ -283,8 +283,17 @@ def test_monday_entry_ignores_the_average(monkeypatch):
     t, log = _env(monkeypatch, 30000, plans={"comb": PLANS["comb"]})
     monkeypatch.setattr(b, "spy_closes", downtrend)
     feed(monkeypatch, live=15.0)
-    b.tick(at(16, 10, 5), None, None, t, closed_before(), True)
+    b.tick(at(16, 10, 5), None, None, t, b.empty_state(), True)      # the first Comb of the week
     assert log["entered"] == [("comb", 10)]
+
+
+def test_second_comb_on_the_same_monday_needs_the_trend(monkeypatch):
+    t, log = _env(monkeypatch, 30000, plans={"comb": PLANS["comb"]})
+    monkeypatch.setattr(b, "notify", lambda *_: None)
+    monkeypatch.setattr(b, "spy_closes", downtrend)
+    feed(monkeypatch, live=15.0)
+    b.tick(at(16, 10, 5), None, None, t, closed_before(), True)      # Comb already traded today
+    assert log["entered"] == []
 
 
 def test_spy_closes_leaves_out_the_running_day():
