@@ -51,13 +51,10 @@ def test_due_entries_comb_monday_only_nectar_monday_or_tuesday():
     assert b.due_entries(at(18, 10, 5), b.empty_state(), WEEK) == []
 
 
-def test_due_entries_one_position_per_book_but_reentry_after_a_close(monkeypatch):
-    monkeypatch.setattr(b.config, "SPREAD_COMB_REENTRY", False)
+def test_due_entries_one_position_per_book_but_reentry_after_a_close():
     assert b.due_entries(at(16, 10, 5), _state(), WEEK) == ["nectar"]            # comb is open
     st = {**b.empty_state(), "entered": {"comb": "2026-11-16", "nectar": "2026-11-16"}}
-    assert b.due_entries(at(16, 11, 0), st, WEEK) == []                          # both flat again; one trade a week (Comb re-entry off)
-    monkeypatch.setattr(b.config, "SPREAD_COMB_REENTRY", True)
-    assert b.due_entries(at(16, 11, 0), st, WEEK) == ["comb"]                    # with the switch on, Comb may open again
+    assert b.due_entries(at(16, 11, 0), st, WEEK) == ["comb"]                    # both flat again; Nectar: one trade a week
 
 
 def test_due_entries_skips_a_book_blocked_by_the_day_stop():

@@ -612,7 +612,7 @@ def due_entries(now: dt.datetime, state: dict, days: set[dt.date]) -> list[str]:
         if state["skipped"].get(name) == today.isoformat():
             continue
         last = state["entered"].get(name)
-        if last and dt.date.fromisoformat(last).isocalendar()[:2] == today.isocalendar()[:2] and not (name == "comb" and config.SPREAD_COMB_REENTRY):
+        if last and dt.date.fromisoformat(last).isocalendar()[:2] == today.isocalendar()[:2] and name != "comb":
             continue                                   # one trade a week per book (user 2026-12-11)
         out.append(name)
     return out
