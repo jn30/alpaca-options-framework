@@ -7,7 +7,8 @@ Spread bot: trades two SPY books on the Alpaca PAPER account.
             $3 wing, expiry 3 sessions counting the entry day (Wednesday from
             Monday; else the next listed session through Friday, never over the weekend). Size: (5 - credit) x 100 x qty
             inside 1,000 $ and inside the cash, max 10. Take at 75% of the credit.
-    Comb    (~25,000 $ book) one bull put spread. Monday 10:00-15:00 ET, and
+    Comb    (~25,000 $ book) one bull put spread. Monday 10:00-15:00 ET if SPY's last
+            close is not below its 50-day average (SPREAD_COMB_TREND_FIRST), and
             again Tuesday-Friday once the previous spread is closed while VIX
             is under its line (SPREAD_COMB_REENTRY, see vix.py) and SPY's last close
             is not below its 50-day average (SPREAD_REENTRY_SMA_DAYS). Short
@@ -683,8 +684,8 @@ def spy_closes(stock, day: dt.date) -> list[float]:
     return [float(x.close) for x in bars.data[config.UNDERLYING] if x.timestamp.astimezone(ET).date() < day]
 
 
-def _trend_allows_reentry(state: dict, name: str, stock, today: dt.date) -> bool:
-    """Comb outside Monday: open only while SPY's last close is not below its average."""
+def _trend_allows_entry(state: dict, name: str, stock, today: dt.date) -> bool:
+    """Comb: open only while SPY's last close is not below its average."""
     n = config.SPREAD_REENTRY_SMA_DAYS
     try:
         closes = spy_closes(stock, today)[-n:]
@@ -692,12 +693,12 @@ def _trend_allows_reentry(state: dict, name: str, stock, today: dt.date) -> bool
         logger.warning("SPY history not readable: %s", exc)
         closes = []
     if len(closes) < n:
-        _once(state, name, "reentry_nospy", today, "no re-entry — SPY history unreadable.")
+        _once(state, name, "reentry_nospy", today, "no entry — SPY history unreadable.")
         return False
     mean = sum(closes) / n
     if closes[-1] < mean:
         _once(state, name, "reentry_trend", today,
-              f"no re-entry — SPY {closes[-1]:.2f} below its {n}-day average {mean:.2f}.")
+              f"no entry — SPY {closes[-1]:.2f} below its {n}-day average {mean:.2f}.")
         return False
     return True
 
@@ -756,8 +757,11 @@ def tick(now: dt.datetime, stock, opt, trading, state: dict, submit: bool) -> di
     # 2. Entries.
     for name in due_entries(now, state, days):
         again_today = state["entered"].get(name) == today.isoformat()     # a second Comb on the same Monday is a re-entry too
-        if name == "comb" and (today.weekday() > 0 or again_today) and not (
-                _vix_allows_reentry(state, name, now) and _trend_allows_reentry(state, name, stock, today)):
+        reentry = today.weekday() > 0 or again_today
+        if name == "comb" and reentry and not _vix_allows_reentry(state, name, now):
+            continue
+        if name == "comb" and (reentry or config.SPREAD_COMB_TREND_FIRST) and not _trend_allows_entry(
+                state, name, stock, today):
             continue
         plan = (plan_comb if name == "comb" else plan_nectar)(stock, opt, trading, today)
         if plan is None:

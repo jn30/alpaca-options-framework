@@ -96,6 +96,7 @@ SPREAD_COMB_MAX_RISK_FRAC = 0.50  # max loss of one Comb stays within this share
 SPREAD_MAX_CREDIT_FRAC = 0.60    # sanity: skip if mid credit exceeds this share of the width (bad quotes)
 SPREAD_VIX_OUT       = 0.30      # Comb: close 15:45-16:00 ET once VIX is this far over the close before entry week
 SPREAD_COMB_REENTRY  = False     # True = Comb may open again Tuesday-Friday after a close, while VIX is under that line. Off 2026-12-11: one trade a week (the 12-01 re-entry ran 10 days and lost 11,427 $)
+SPREAD_COMB_TREND_FIRST = True   # the week's first Comb needs that trend condition too (user 2026-12-21); no VIX condition for it
 SPREAD_REENTRY_SMA_DAYS = 50     # ... and SPY's last close is not below its mean of this many closes (user 2026-12-11)
 SPREAD_SUBMIT        = True      # False = log decisions only
 

@@ -35,3 +35,9 @@ def spec_nectar_caps(monkeypatch):
 def reentry_rules_on(monkeypatch):
     """The re-entry rules are tested with the switch on; the live default is off (one trade a week)."""
     monkeypatch.setattr(config, "SPREAD_COMB_REENTRY", True, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def first_entry_without_trend(monkeypatch):
+    """Tests of the other rules enter without SPY history; the trend test turns this on."""
+    monkeypatch.setattr(config, "SPREAD_COMB_TREND_FIRST", False, raising=False)

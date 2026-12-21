@@ -306,3 +306,14 @@ def test_spy_closes_leaves_out_the_running_day():
 
     assert b.spy_closes(Stock(), dt.date(2026, 11, 17)) == [1.0, 2.0]
 
+
+
+@pytest.mark.parametrize("closes,entered", [([700.0] * 49 + [600.0], []), ([600.0] * 49 + [700.0], [("comb", 10)])])
+def test_first_comb_of_the_week_needs_the_trend(monkeypatch, closes, entered):
+    t, log = _env(monkeypatch, 30000, plans={"comb": PLANS["comb"]})
+    monkeypatch.setattr(b.config, "SPREAD_COMB_TREND_FIRST", True)
+    monkeypatch.setattr(b, "notify", lambda *_: None)
+    monkeypatch.setattr(b, "spy_closes", lambda stock, day: closes)
+    feed(monkeypatch, live=15.0)
+    b.tick(at(16, 10, 5), None, None, t, b.empty_state(), True)
+    assert log["entered"] == entered
